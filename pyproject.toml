@@ -1,0 +1,41 @@
+[project]
+name = "research-studio-adk"
+version = "0.1.0"
+description = "A modular multi-agent research studio using Google ADK and Gemini 3"
+readme = "README.md"
+requires-python = ">=3.10"
+# Core dependencies for running the agents
+dependencies = [
+    "google-adk>=1.21.0",         # Latest 2025 version of the Agent Development Kit
+    "google-genai>=1.56.0",      # New unified Google Gen AI SDK (replaces old generativeai)
+    "python-dotenv>=1.0.1",      # For managing your GOOGLE_API_KEY
+    "pydantic>=2.10.0",          # For robust data validation between agents
+    "litellm>=1.0.0",            # LiteLLM proxy support for LLM routing
+]
+
+[project.optional-dependencies]
+# Development and testing tools
+dev = [
+    "pytest>=8.3.0",             # Standard testing framework
+    "pytest-asyncio>=0.24.0",     # Required for testing async ADK tools
+    "pytest-mock>=3.14.0",        # For mocking LLM responses in CI/CD
+    "ruff>=0.8.0",               # Lightning-fast linting and formatting
+    "mypy>=1.13.0",              # Static type checking
+]
+
+[tool.uv]
+managed = true
+package = false # Set to true if you plan to publish this as a library
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+python_files = "test_*.py"
+
+[tool.ruff]
+line-length = 88
+target-version = "py310"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"

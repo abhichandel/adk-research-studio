@@ -1,0 +1,73 @@
+#!/bin/bash
+# Pre-commit hook for code quality checks
+# Runs ruff linting, ruff format check, and mypy type checking
+#
+# To install this hook, run:
+#   cp scripts/pre-commit .git/hooks/pre-commit
+#   chmod +x .git/hooks/pre-commit
+
+set -e
+
+echo "Running pre-commit code quality checks..."
+
+# Get the project root directory
+PROJECT_ROOT="$(git rev-parse --show-toplevel)"
+cd "$PROJECT_ROOT"
+
+# Check if uv is available
+if ! command -v uv &> /dev/null; then
+    echo "Error: uv is not installed or not in PATH"
+    exit 1
+fi
+
+# Check if dev dependencies are installed (ruff should be available)
+if ! uv run ruff --version &> /dev/null; then
+    echo "⚠️  Warning: Ruff is not installed. Installing dev dependencies..."
+    uv sync --extra dev
+    if ! uv run ruff --version &> /dev/null; then
+        echo "❌ Failed to install ruff. Please run: uv sync --extra dev"
+        exit 1
+    fi
+fi
+
+# Get list of staged Python files
+STAGED_FILES=$(git diff --cached --name-only --diff-filter=ACM | grep -E '\.(py)$' || true)
+
+if [ -z "$STAGED_FILES" ]; then
+    echo "No Python files staged for commit. Skipping checks."
+    exit 0
+fi
+
+echo "Staged Python files:"
+echo "$STAGED_FILES" | while read -r file; do echo "  - $file"; done
+echo ""
+
+# Run ruff check (linting) - pass files directly using xargs
+echo "Running ruff check..."
+if ! echo "$STAGED_FILES" | xargs uv run ruff check; then
+    echo "❌ Ruff check failed. Please fix the linting errors."
+    echo "   Run 'uv run ruff check .' to see all issues, or 'uv run ruff check --fix .' to auto-fix some issues."
+    exit 1
+fi
+echo "✅ Ruff check passed"
+
+# Run ruff format check
+echo "Running ruff format check..."
+if ! echo "$STAGED_FILES" | xargs uv run ruff format --check; then
+    echo "❌ Ruff format check failed. Files are not properly formatted."
+    echo "   Run 'uv run ruff format .' to auto-format files."
+    exit 1
+fi
+echo "✅ Ruff format check passed"
+
+# Run mypy type checking on staged files
+echo "Running mypy type checking..."
+if ! echo "$STAGED_FILES" | xargs uv run mypy 2>/dev/null; then
+    echo "⚠️  Mypy found type issues (non-blocking)"
+    echo "   Run 'uv run mypy .' to see all type issues."
+    # Don't fail on mypy errors, just warn
+fi
+echo "✅ Pre-commit checks completed"
+
+exit 0
+
